@@ -27,6 +27,12 @@ const pipeline = {
   sub: "Every payload ends somewhere: written and archived, or set aside with the reason it failed.",
 };
 
+const utinix = {
+  eyebrow: "IN PROGRESS  ·  RAG PLATFORM",
+  title: "Utinix AI",
+  sub: "Private company knowledge for internal AI assistants, with permissions enforced in the database.",
+};
+
 /* ---------- drawing helpers ---------- */
 
 const themes = {
@@ -111,9 +117,11 @@ function drawHero(t, narrow) {
   return svg(W, top + (narrow ? 154 : 76), `${hero.name}. ${hero.tagline}`, b);
 }
 
-/* ---------- pipeline ---------- */
+/* ---------- diagrams ---------- */
 
-const wide = {
+// Edges are [path, failed?, animation step].
+
+const pipelineWide = {
   W: 880, H: 236, w: 136, h: 54,
   nodes: { dev: [0, 63], s3: [186, 63], sqs: [372, 63], fn: [558, 63], pg: [744, 18], ok: [744, 108], dlq: [372, 178], bad: [558, 178] },
   edges: [
@@ -122,7 +130,7 @@ const wide = {
     ["M440 117V172", 1], ["M626 117V172", 1],
   ],
 };
-const tall = {
+const pipelineTall = {
   W: 420, H: 424, w: 180, h: 54,
   nodes: { dev: [0, 0], s3: [0, 92], sqs: [0, 184], fn: [0, 276], pg: [0, 368], dlq: [239, 184], bad: [239, 276], ok: [239, 368] },
   edges: [
@@ -130,25 +138,59 @@ const tall = {
     ["M90 330V346H329V362"], ["M180 211H233", 1], ["M180 303H233", 1],
   ],
 };
-const labels = {
+const pipelineLabels = {
   dev: ["Field devices", "Meter readings"], s3: ["Upload bucket", "Amazon S3"], sqs: ["Ingest queue", "Amazon SQS"],
   fn: ["Validator", "AWS Lambda"], pg: ["PostgreSQL", "One transaction"], ok: ["Results", "S3 archive"],
   dlq: ["Dead-letter queue", "Kept for replay"], bad: ["Failed", "S3, with reason"],
 };
 
-function drawPipeline(t, narrow) {
-  const L = narrow ? tall : wide;
-  let b = text(pipeline.eyebrow, 0, 22, 12, 700, t.a, { ls: 1.2 });
-  b += text(pipeline.title, -1, 56, narrow ? 26 : 28, 700, t.ink);
-  const p = paragraph(pipeline.sub, 0, 84, narrow ? 410 : 880, 15, 500, t.ink2);
+const utinixWide = {
+  W: 880, H: 218, w: 136, h: 54, zone: [546, 0, 160, 218],
+  nodes: {
+    docs: [0, 12], queue: [186, 12], work: [372, 12], pg: [558, 12],
+    ask: [0, 118], api: [186, 118], rls: [372, 118], vec: [558, 84], fts: [558, 152], rrf: [744, 118],
+  },
+  edges: [
+    ["M136 39H180", 0, 0], ["M322 39H366", 0, 1], ["M508 39H552", 0, 2],
+    ["M136 145H180", 0, 0], ["M322 145H366", 0, 1],
+    ["M508 145H533V111H552", 0, 2], ["M508 145H533V179H552", 0, 2],
+    ["M694 111H719V145H738", 0, 3], ["M694 179H719V145H738", 0, 3],
+  ],
+};
+const utinixTall = {
+  W: 420, H: 424, w: 180, h: 54,
+  nodes: {
+    docs: [0, 0], queue: [0, 92], work: [0, 184], pg: [0, 276],
+    ask: [239, 0], api: [239, 92], rls: [239, 184], both: [239, 276], rrf: [239, 368],
+  },
+  edges: [
+    ["M90 54V86", 0, 0], ["M90 146V178", 0, 1], ["M90 238V270", 0, 2], ["M180 303H233", 0, 3],
+    ["M329 54V86", 0, 0], ["M329 146V178", 0, 1], ["M329 238V270", 0, 2], ["M329 330V362", 0, 3],
+  ],
+};
+const utinixLabels = {
+  docs: ["Documents", "Company knowledge"], queue: ["Job queue", "In PostgreSQL"], work: ["Workers", "Retry and recover"],
+  pg: ["PostgreSQL", "With pgvector"], ask: ["AI assistants", "Ask a question"], api: ["API", "FastAPI"],
+  rls: ["Row-level security", "Who can see what"], vec: ["Vector search", "By meaning"], fts: ["Full-text search", "By exact words"],
+  both: ["Hybrid search", "Vector + full-text"], rrf: ["Rank fusion", "One ranked list"],
+};
+
+function drawDiagram(spec, L, labels, t, narrow) {
+  let b = text(spec.eyebrow, 0, 22, 12, 700, t.a, { ls: 1.2 });
+  b += text(spec.title, -1, 56, narrow ? 26 : 28, 700, t.ink);
+  const p = paragraph(spec.sub, 0, 84, narrow ? 410 : 880, 15, 500, t.ink2);
   b += p.svg;
   const oy = p.end + 26;
   let g = "", css = "", dots = "";
-  L.edges.forEach(([d, bad], i) => {
+  if (L.zone) {
+    const [x, y, w, h] = L.zone;
+    g += `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="14" fill="${t.a}" fill-opacity=".08" stroke="${t.a}" stroke-opacity=".35"/>`;
+  }
+  L.edges.forEach(([d, bad, step], i) => {
     const c = bad ? t.bad : t.a;
     g += `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.5" ${bad ? 'stroke-dasharray="4 4"' : ""} marker-end="url(#${bad ? "x" : "k"})"/>`;
     if (!bad) {
-      dots += `<circle class="d" r="3.5" fill="${t.b}" style="offset-path:path('${d}');animation-delay:${(i > 3 ? 3 : i) * 0.6}s"/>`;
+      dots += `<circle class="d" r="3.5" fill="${t.b}" style="offset-path:path('${d}');animation-delay:${(step ?? Math.min(i, 3)) * 0.6}s"/>`;
     }
   });
   for (const [id, [x, y]] of Object.entries(L.nodes)) {
@@ -160,12 +202,13 @@ function drawPipeline(t, narrow) {
   css = `.d{opacity:0;offset-rotate:0deg;animation:f 3.6s linear infinite}@keyframes f{0%{offset-distance:0%;opacity:0}3%{opacity:1}15%{opacity:1}18%,100%{offset-distance:100%;opacity:0}}@media (prefers-reduced-motion:reduce){.d{animation:none}}`;
   const mk = (id, c) => `<marker id="${id}" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="${c}"/></marker>`;
   b += `<defs>${mk("k", t.a)}${mk("x", t.bad)}</defs><g transform="translate(0 ${oy})">${g}${dots}</g>`;
-  return svg(L.W, oy + L.H + 2, `${pipeline.title}. ${pipeline.sub}`, b, css);
+  return svg(L.W, oy + L.H + 2, `${spec.title}. ${spec.sub}`, b, css);
 }
 
 for (const [name, t] of Object.entries(themes))
   for (const narrow of [false, true]) {
     const suffix = `${narrow ? "-narrow" : ""}-${name}.svg`;
     writeFileSync(join(here, "..", `hero${suffix}`), drawHero(t, narrow));
-    writeFileSync(join(here, "..", `pipeline${suffix}`), drawPipeline(t, narrow));
+    writeFileSync(join(here, "..", `pipeline${suffix}`), drawDiagram(pipeline, narrow ? pipelineTall : pipelineWide, pipelineLabels, t, narrow));
+    writeFileSync(join(here, "..", `utinix${suffix}`), drawDiagram(utinix, narrow ? utinixTall : utinixWide, utinixLabels, t, narrow));
   }
